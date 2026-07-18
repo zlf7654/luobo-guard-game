@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>萝卜守卫队 - 萌系塔防游戏</title>
+  <style>
+    :root { --green:#3fae63; --dark:#24472d; --cream:#fff9e8; --orange:#ff8a34; --yellow:#ffd45b; --red:#ef5b5b; --blue:#63b9df; }
+    * { box-sizing:border-box; }
+    html,body { margin:0; min-height:100%; }
+    body { font-family:"Microsoft YaHei",system-ui,sans-serif; color:var(--dark); background:radial-gradient(circle at 15% 10%,#fff9d5 0 8%,transparent 9%),linear-gradient(135deg,#b7e98d,#79c976); overflow-x:hidden; }
+    button { font:inherit; }
+    .shell { width:min(1440px,100%); margin:auto; padding:18px; }
+    .topbar { display:flex; align-items:center; gap:14px; padding:12px 18px; background:rgba(255,249,232,.94); border:3px solid rgba(49,112,61,.18); border-radius:22px; box-shadow:0 10px 28px rgba(39,91,49,.18); }
+    .brand { display:flex; align-items:center; gap:10px; min-width:230px; }
+    .brand-icon { font-size:38px; filter:drop-shadow(0 3px 0 #ffd2ad); animation:bob 2.4s ease-in-out infinite; }
+    .brand h1 { margin:0; font-size:23px; color:#2e7e47; }
+    .brand small { display:block; color:#72906f; font-weight:700; }
+    .stats { display:grid; grid-template-columns:repeat(5,minmax(82px,1fr)); gap:8px; flex:1; }
+    .stat { padding:8px 12px; border-radius:14px; background:#fff; border:2px solid #e8e0bd; text-align:center; font-weight:800; }
+    .stat span { display:block; font-size:12px; color:#779075; margin-bottom:2px; }
+    .stat strong { font-size:20px; }
+    .sound { width:46px; height:46px; border-radius:50%; border:0; background:#fff; cursor:pointer; font-size:22px; box-shadow:0 3px 0 #d9cfaa; }
+    .shop-open { min-width:62px; height:46px; border:0; border-radius:15px; background:linear-gradient(135deg,#78d7ef,#6c7ce9); color:#fff; font-weight:900; cursor:pointer; box-shadow:0 4px 0 #4a59b9; }
+    .game-layout { display:grid; grid-template-columns:minmax(0,1fr) 310px; gap:16px; margin-top:16px; align-items:start; }
+    .board-wrap { position:relative; padding:10px; background:#fff4d8; border-radius:26px; border:3px solid rgba(63,126,68,.22); box-shadow:0 16px 36px rgba(35,84,42,.25); }
+    .tower-popup { position:absolute; z-index:8; display:flex; gap:6px; padding:7px; border-radius:14px; background:#fff8dd; border:2px solid #d99b3d; box-shadow:0 8px 20px #2e422f55; transform:translate(-50%,-125%); white-space:nowrap; }
+    .tower-popup.hidden { display:none; }
+    .tower-popup button { min-width:72px; min-height:38px; border:0; border-radius:10px; font-weight:900; cursor:pointer; color:#fff; }
+    .tower-popup .popup-upgrade { background:#48a956; }
+    .tower-popup .popup-sell { background:#d85c4c; }
+    .tower-popup button:disabled { opacity:.45; cursor:not-allowed; }
+    canvas { width:100%; aspect-ratio:16/9; display:block; border-radius:18px; background:#8bd36d; cursor:crosshair; touch-action:none; }
+    .toast { position:absolute; top:28px; left:50%; transform:translate(-50%,-10px); padding:10px 18px; border-radius:999px; background:#303d2f; color:#fff; font-weight:800; opacity:0; pointer-events:none; transition:.25s; z-index:4; white-space:nowrap; }
+    .toast.show { opacity:1; transform:translate(-50%,0); }
+    .hint { position:absolute; left:24px; bottom:22px; padding:7px 12px; border-radius:12px; color:#fff; background:rgba(36,71,45,.78); font-size:13px; pointer-events:none; }
+    .panel { display:flex; flex-direction:column; gap:12px; }
+    .card { background:rgba(255,249,232,.96); border:3px solid rgba(51,112,62,.16); border-radius:22px; padding:15px; box-shadow:0 10px 25px rgba(38,87,45,.17); }
+    .card h2 { margin:0 0 12px; font-size:18px; }
+    .tower-list { display:grid; gap:9px; }
+    .tower-btn { width:100%; display:grid; grid-template-columns:45px 1fr auto; gap:10px; align-items:center; padding:10px; border:2px solid #e8dfbc; background:#fff; border-radius:15px; cursor:pointer; color:var(--dark); text-align:left; transition:.18s; }
+    .tower-btn:hover { transform:translateY(-2px); border-color:#9bcf8d; }
+    .tower-btn.active { border-color:var(--orange); background:#fff3dc; box-shadow:0 0 0 3px rgba(255,138,52,.16); }
+    .tower-btn .emoji { font-size:31px; text-align:center; }
+    .tower-btn b { display:block; }
+    .tower-btn small { color:#7b8d75; }
+    .tower-btn.locked { filter:grayscale(1); opacity:.48; cursor:not-allowed; }
+    .tower-btn.locked:hover { transform:none; border-color:#e8dfbc; }
+    .price { color:#c96a1c; font-weight:900; }
+    .selection { min-height:116px; }
+    .selection-empty { color:#7d9178; line-height:1.6; }
+    .selected-title { display:flex; justify-content:space-between; font-weight:900; margin-bottom:7px; }
+    .selected-info { font-size:13px; color:#698166; line-height:1.6; }
+    .row { display:flex; gap:8px; margin-top:10px; }
+    .btn { flex:1; min-height:44px; padding:9px 12px; border:0; border-radius:14px; cursor:pointer; font-weight:900; color:#24472d; background:var(--yellow); box-shadow:0 4px 0 #d5a934; transition:.15s; }
+    .btn:hover:not(:disabled) { transform:translateY(-2px); }
+    .btn:active:not(:disabled) { transform:translateY(2px); box-shadow:0 2px 0 #d5a934; }
+    .btn:disabled { opacity:.5; cursor:not-allowed; }
+    .btn.orange { background:var(--orange); color:#fff; box-shadow:0 4px 0 #c6611b; }
+    .btn.green { background:#65c77b; color:#fff; box-shadow:0 4px 0 #3d9855; }
+    .btn.red { background:#f17676; color:#fff; box-shadow:0 4px 0 #c34d4d; }
+    .btn.wide { width:100%; flex:auto; }
+    .wave-note { min-height:20px; margin:10px 0 0; text-align:center; color:#698166; font-size:13px; }
+    .hero-card { background:linear-gradient(145deg,#fff8dc,#ffe5ad); border-color:#efbd61; }
+    .hero-profile { display:grid; grid-template-columns:64px 1fr; gap:12px; align-items:center; }
+    .hero-avatar { width:60px; height:60px; display:grid; place-items:center; border-radius:50%; font-size:0; background:#7f3d2b url('assets/hero-ali.png') center 15%/115% auto no-repeat; border:4px solid #fff3c4; box-shadow:0 5px 12px #9b5b3433; }
+    .hero-bars { display:grid; gap:5px; font-size:12px; color:#6f5943; }
+    .hero-bar { height:8px; overflow:hidden; border-radius:8px; background:#d9c9a8; }
+    .hero-bar i { display:block; height:100%; width:100%; background:#58b85e; transition:width .2s; }
+    .hero-actions { display:grid; grid-template-columns:1fr; gap:8px; margin-top:10px; }
+    .hero-command.active { outline:3px solid #f7ae3d; animation:bob 1s infinite; }
+    .skill-btn { position:relative; overflow:hidden; width:100%; padding:13px; border:0; border-radius:16px; color:#fff; background:linear-gradient(135deg,#ff9e36,#f05d43); font-weight:900; cursor:pointer; box-shadow:0 5px 0 #c84f31; }
+    .skill-btn:disabled { filter:grayscale(.6); opacity:.65; cursor:not-allowed; }
+    .skill-fill { position:absolute; inset:0 auto 0 0; width:0; background:rgba(38,49,35,.35); pointer-events:none; }
+    .skill-btn span { position:relative; z-index:1; }
+    .tips { font-size:13px; line-height:1.65; color:#657c62; }
+    .tips b { color:#3e7950; }
+    .overlay { position:fixed; inset:0; display:grid; place-items:center; padding:20px; background:rgba(31,57,35,.72); backdrop-filter:blur(7px); z-index:20; }
+    .overlay.hidden { display:none; }
+    .modal { width:min(520px,100%); padding:30px; background:var(--cream); border:5px solid #fff; border-radius:30px; box-shadow:0 24px 70px rgba(24,55,30,.38); text-align:center; }
+    .modal .big { font-size:65px; display:block; animation:bob 2s ease-in-out infinite; }
+    .modal h2 { margin:4px 0 10px; font-size:34px; color:#31824a; }
+    .modal p { color:#667d63; line-height:1.75; }
+    .rules { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:18px 0; }
+    .rule { padding:11px 7px; border-radius:15px; background:#fff; font-size:12px; font-weight:800; }
+    .result-stats { display:flex; justify-content:center; gap:28px; margin:18px 0; }
+    .result-stats strong { display:block; font-size:28px; color:var(--orange); }
+    .campaign { width:min(900px,100%); max-height:92vh; overflow:auto; }
+    .campaign h2 { margin-bottom:4px; }
+    .level-grid { display:block; margin:18px 0; }
+    .continent { position:relative; height:430px; margin:14px 0; padding:14px; overflow:hidden; border:4px solid #d7c386; border-radius:25px; background:radial-gradient(circle at 18% 24%,#fff6c8 0 7%,transparent 8%),radial-gradient(circle at 82% 72%,#c5d995 0 9%,transparent 10%),linear-gradient(145deg,#e9d89a,#cdbd7e); text-align:left; box-shadow:inset 0 0 35px #6d633d33; }
+    .continent:nth-child(2){background:radial-gradient(circle at 15% 70%,#f4d796 0 9%,transparent 10%),linear-gradient(145deg,#e6c176,#bd8e55)}
+    .continent:nth-child(3){background:radial-gradient(circle at 78% 24%,#eefaff 0 10%,transparent 11%),linear-gradient(145deg,#cce7ed,#86adbd)}
+    .continent:nth-child(4){background:radial-gradient(circle at 20% 20%,#8b83b8 0 8%,transparent 9%),linear-gradient(145deg,#625d85,#393751)}
+    .continent h3 { position:relative; z-index:4; display:inline-block; margin:0; padding:8px 15px; border-radius:14px; background:#fff3ceee; color:#356743; font-size:20px; box-shadow:0 5px 14px #514a3033; }
+    .continent small { color:#7b8b72; }
+    .continent-levels { position:absolute; inset:0; }
+    .route-segment { position:absolute; z-index:1; height:7px; transform-origin:0 50%; border-radius:9px; background:repeating-linear-gradient(90deg,#7c6848 0 10px,transparent 10px 17px); opacity:.65; }
+    .map-node { position:absolute; z-index:2; width:72px; min-height:72px; padding:8px 4px; border-radius:50%; border:5px solid #fff1b4; background:linear-gradient(#6fc878,#3b914c); color:#fff; box-shadow:0 6px 0 #2e6e3b,0 10px 18px #413a2866; text-shadow:0 2px 2px #254b2c; }
+    .map-node:hover:not(:disabled){transform:scale(1.08);}
+    .map-node .scene{font-size:25px;margin:0;}
+    .map-node small{position:absolute; left:50%; top:75px; width:115px; transform:translateX(-50%); padding:4px 6px; border-radius:8px; background:#fff8dc; color:#4e604d; text-align:center; text-shadow:none; box-shadow:0 3px 8px #403a2733;}
+    .map-node .level-stars{display:none;}
+    .map-landmark{position:absolute;z-index:0;font-size:46px;filter:drop-shadow(0 5px 3px #514a3655);opacity:.85;}
+    .level-card { position:relative; min-height:122px; padding:15px 10px; border:3px solid #e5d9ad; border-radius:18px; background:#fff; color:#31563a; cursor:pointer; font-weight:800; transition:.2s; }
+    .level-card:hover:not(:disabled) { transform:translateY(-4px); border-color:#65c77b; box-shadow:0 9px 20px rgba(58,115,66,.15); }
+    .level-card:disabled { cursor:not-allowed; filter:grayscale(1); opacity:.58; }
+    .level-card .scene { display:block; font-size:36px; margin-bottom:5px; }
+    .level-card small { display:block; margin-top:4px; color:#799078; font-weight:600; }
+    .level-stars { color:#f5ae29; letter-spacing:2px; }
+    .shop-modal { width:min(760px,100%); text-align:left; }
+    .shop-head { display:flex; justify-content:space-between; align-items:center; gap:14px; }
+    .shop-balance { padding:8px 14px; border-radius:999px; background:#edfaff; color:#4463b8; font-weight:900; }
+    .shop-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:12px; margin:20px 0; }
+    .shop-item { display:grid; grid-template-columns:54px 1fr; gap:12px; padding:15px; border:2px solid #e5dfc6; border-radius:18px; background:#fff; }
+    .shop-item .item-icon { display:grid; place-items:center; width:52px; height:52px; border-radius:16px; background:#edf7ea; font-size:30px; }
+    .shop-item h3 { margin:0 0 5px; }
+    .shop-item p { margin:0 0 10px; font-size:12px; color:#71806e; }
+    .shop-item .btn { min-height:36px; font-size:13px; }
+    .hero-upgrade-modal { width:min(620px,100%); }
+    .hero-showcase { display:grid; grid-template-columns:210px 1fr; gap:20px; align-items:center; margin:18px 0; text-align:left; }
+    .hero-full { height:260px; background:url('./assets/hero-ali.png?v=3') center/contain no-repeat; }
+    .hero-stat-list { display:grid; gap:10px; }
+    .hero-stat-line { display:flex; justify-content:space-between; padding:10px 12px; background:#fff; border-radius:12px; font-weight:800; }
+    @keyframes bob { 50% { transform:translateY(-5px) rotate(2deg); } }
+    @media (max-width:1050px) { .brand { min-width:190px; } .game-layout { grid-template-columns:minmax(0,1fr) 280px; } }
+    @media (max-width:820px) { .shell{padding:10px}.topbar{flex-wrap:wrap}.brand{min-width:0;flex:1}.stats{order:3;flex-basis:100%;grid-template-columns:repeat(4,1fr)}.game-layout{grid-template-columns:1fr}.panel{display:grid;grid-template-columns:1fr 1fr}.control-card,.tips-card{grid-column:span 1}.hint{display:none} }
+    @media (max-width:560px) { .brand h1{font-size:19px}.brand small{display:none}.stats{gap:4px;grid-template-columns:repeat(5,1fr)}.stat{padding:6px 2px}.stat strong{font-size:14px}.stat span{font-size:10px}.game-layout{gap:10px}.board-wrap{padding:5px;border-radius:18px}.panel{grid-template-columns:1fr}.tower-list{grid-template-columns:repeat(3,1fr)}.tower-btn{display:block;text-align:center;padding:7px 3px}.tower-btn .emoji{font-size:26px}.tower-btn small{display:none}.control-card,.tips-card{grid-column:auto}.modal{padding:22px}.rules{grid-template-columns:1fr}.modal .big{font-size:50px}.level-grid{grid-template-columns:repeat(2,1fr);gap:8px}.level-card{min-height:105px;padding:10px 5px}.level-card .scene{font-size:28px}.shop-grid{grid-template-columns:1fr}.shop-item{padding:10px}.shop-open{min-width:52px} }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand"><div class="brand-icon">🥕</div><div><h1>萝卜守卫队</h1><small>萌趣田园防卫战</small></div></div>
+      <div class="stats">
+        <div class="stat"><span>金币</span>🪙 <strong id="money">320</strong></div>
+        <div class="stat"><span>萝卜生命</span>❤️ <strong id="lives">20</strong></div>
+        <div class="stat"><span>当前波次</span>🌊 <strong id="wave">0 / 6</strong></div>
+        <div class="stat"><span>消灭怪物</span>⭐ <strong id="kills">0</strong></div>
+        <div class="stat"><span>钻石</span>💎 <strong id="diamonds">0</strong></div>
+      </div>
+      <button class="shop-open" id="heroManageBtn">英雄</button><button class="shop-open" id="shopBtn">商店</button>
+      <button class="sound" id="soundBtn" title="音效开关" aria-label="音效开关">🔊</button>
+    </header>
+
+    <main class="game-layout">
+      <section class="board-wrap">
+        <canvas id="gameCanvas" width="960" height="540" aria-label="萝卜守卫队游戏战场"></canvas>
+        <div class="tower-popup hidden" id="towerPopup"><button class="popup-upgrade" id="popupUpgrade">升级</button><button class="popup-sell" id="popupSell">销毁</button></div>
+        <div class="toast" id="toast"></div>
+        <div class="hint" id="boardHint">选择炮塔，然后点击草地建造</div>
+      </section>
+
+      <aside class="panel">
+        <section class="card">
+          <h2>🌱 炮塔商店</h2>
+          <div class="tower-list">
+            <button class="tower-btn" data-tower="pea"><span class="emoji">🌱</span><span><b>豌豆塔</b><small>快速单体攻击</small></span><span class="price">80</span></button>
+            <button class="tower-btn" data-tower="ice"><span class="emoji">❄️</span><span><b>冰霜塔</b><small>攻击并减速</small></span><span class="price">120</span></button>
+            <button class="tower-btn" data-tower="rocket"><span class="emoji">🚀</span><span><b>火箭塔</b><small>范围爆炸伤害</small></span><span class="price">160</span></button>
+            <button class="tower-btn" data-tower="laser"><span class="emoji">🔆</span><span><b>激光塔</b><small>持续高能穿透</small></span><span class="price">210</span></button>
+            <button class="tower-btn" data-tower="poison"><span class="emoji">☣️</span><span><b>毒液塔</b><small>持续腐蚀伤害</small></span><span class="price">145</span></button>
+            <button class="tower-btn" data-tower="cannon"><span class="emoji">💥</span><span><b>重炮塔</b><small>超大范围轰炸</small></span><span class="price">260</span></button>
+            <button class="tower-btn" data-tower="tesla"><span class="emoji">⚡</span><span><b>特斯拉塔</b><small>闪电连锁攻击</small></span><span class="price">230</span></button>
+            <button class="tower-btn" data-tower="drone"><span class="emoji">🛸</span><span><b>无人机塔</b><small>超远程追踪</small></span><span class="price">280</span></button>
+            <button class="tower-btn" data-tower="railgun"><span class="emoji">🔫</span><span><b>磁轨炮</b><small>高伤直线贯穿</small></span><span class="price">340</span></button>
+            <button class="tower-btn" data-tower="solar"><span class="emoji">☀️</span><span><b>日冕塔</b><small>灼烧范围敌人</small></span><span class="price">300</span></button>
+            <button class="tower-btn" data-tower="quake"><span class="emoji">🌋</span><span><b>震荡塔</b><small>减速并重创装甲</small></span><span class="price">380</span></button>
+          </div>
+        </section>
+
+        <section class="card selection" id="selectionPanel">
+          <h2>🔎 炮塔信息</h2>
+          <div class="selection-empty" id="selectionEmpty">点击战场中的炮塔，可以查看属性、升级或出售。</div>
+          <div id="selectionInfo" hidden></div>
+        </section>
+
+        <section class="card control-card">
+          <h2>🎮 作战控制</h2>
+          <button class="btn green wide" id="waveBtn">开始第 1 波</button>
+          <p class="wave-note" id="waveNote">准备完成后主动迎敌</p>
+          <div class="row"><button class="btn" id="pauseBtn">⏸ 暂停</button><button class="btn red" id="restartBtn">↻ 重开</button></div>
+          <button class="btn wide" id="levelsBtn" style="margin-top:10px">🗺 返回关卡</button>
+        </section>
+
+        <section class="card">
+          <h2>🥕 萝卜必杀技</h2>
+          <button class="skill-btn" id="skillBtn"><div class="skill-fill" id="skillFill"></div><span id="skillText">阳光萝卜雨 · 就绪</span></button>
+        </section>
+
+        <section class="card hero-card">
+          <h2>⚔️ 英雄营地</h2>
+          <div class="hero-profile"><div class="hero-avatar"></div><div><b>赤焰游侠 · 阿栗</b><div class="hero-bars"><span>等级 <b id="heroLevel">1</b>　攻击 <b id="heroDamage">24</b></span><div class="hero-bar"><i id="heroHpBar"></i></div><span id="heroState">点击战场英雄即可选中</span></div></div></div>
+          <div class="hero-actions"><button class="btn orange" id="heroSkillBtn">🔥 烈焰旋风</button></div>
+        </section>
+
+        <section class="card tips-card tips"><b>操作提示：</b>先选择炮塔，再点击道路外的草地建造。炮塔会自动攻击最靠近萝卜的敌人。</section>
+      </aside>
+    </main>
+  </div>
+
+  <div class="overlay" id="startOverlay">
+    <div class="modal campaign"><span class="big">🗺️</span><h2>四大陆远征</h2><p>穿越四片大陆，共四十道防线。每片大陆包含十个逐渐增强的关卡。</p><div class="level-grid" id="levelGrid"></div><p id="unlockTip">第一关可使用豌豆塔、冰霜塔和火箭塔。</p><div class="row"><button class="btn orange" id="campaignHeroBtn">⚔️ 英雄殿堂</button><button class="btn" id="campaignShopBtn">💎 补给商店</button></div></div>
+  </div>
+
+  <div class="overlay hidden" id="resultOverlay">
+    <div class="modal"><span class="big" id="resultEmoji">🏆</span><h2 id="resultTitle">守卫成功！</h2><p id="resultText"></p><div class="result-stats"><div><strong id="resultKills">0</strong>消灭怪物</div><div><strong id="resultLives">0</strong>剩余生命</div></div><button class="btn orange wide" id="againBtn">再守一次</button></div>
+  </div>
+
+  <div class="overlay hidden" id="shopOverlay">
+    <div class="modal shop-modal"><div class="shop-head"><div><h2>远征补给商店</h2><p>通关关卡可获得钻石，用于永久强化后续战斗。</p></div><div class="shop-balance">💎 <span id="shopDiamonds">0</span></div></div><div class="shop-grid" id="shopGrid"></div><button class="btn wide" id="closeShopBtn">返回游戏</button></div>
+  </div>
+
+  <div class="overlay hidden" id="heroUpgradeOverlay">
+    <div class="modal hero-upgrade-modal"><h2>⚔️ 英雄殿堂</h2><p>消耗钻石永久训练阿栗。英雄升级独立于关卡进度。</p><div class="hero-showcase"><div class="hero-full"></div><div class="hero-stat-list"><div class="hero-stat-line"><span>英雄等级</span><b id="manageHeroLevel">1 / 15</b></div><div class="hero-stat-line"><span>生命</span><b id="manageHeroHp">120</b></div><div class="hero-stat-line"><span>攻击</span><b id="manageHeroDamage">12</b></div><div class="hero-stat-line"><span>攻击间隔</span><b id="manageHeroRate">1.00 秒</b></div><div class="hero-stat-line"><span>持有钻石</span><b>💎 <span id="heroDiamonds">0</span></b></div><button class="btn orange wide" id="upgradeHeroBtn">训练英雄</button></div></div><button class="btn wide" id="closeHeroUpgradeBtn">返回游戏</button></div>
+  </div>
+
+  <script>
+  (() => {
+    'use strict';
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const heroArt=new Image(),towerArt=new Image(),carrotArt=new Image();heroArt.src='./assets/hero-ali.png?v=3';towerArt.src='./assets/tower-sheet.png?v=3';carrotArt.src='./assets/carrot-guardian.png?v=1';
+    const $ = id => document.getElementById(id);
+    const ui = { money:$('money'), lives:$('lives'), wave:$('wave'), kills:$('kills'), waveBtn:$('waveBtn'), waveNote:$('waveNote'), pauseBtn:$('pauseBtn'), skillBtn:$('skillBtn'), skillFill:$('skillFill'), skillText:$('skillText'), toast:$('toast'), hint:$('boardHint'), empty:$('selectionEmpty'), info:$('selectionInfo') };
+    const W=960,H=540, PATH_WIDTH=70;
+    let path=[],MAX_WAVES=6,currentLevel=0,levelData=null;
+    const towerTypes={
+      pea:{name:'豌豆塔',emoji:'🌱',cost:80,range:135,damage:18,rate:.62,color:'#54b85c',shot:'#d9ff72',desc:'快速发射豌豆，稳定攻击单个敌人。'},
+      ice:{name:'冰霜塔',emoji:'❄️',cost:120,range:125,damage:12,rate:1.05,color:'#64c8eb',shot:'#d8f7ff',slow:.55,desc:'寒冰攻击会让敌人减速 1.6 秒。'},
+      rocket:{name:'火箭塔',emoji:'🚀',cost:160,range:160,damage:34,rate:1.55,color:'#ef7652',shot:'#ffb23e',splash:62,unlock:1,desc:'发射火箭，对小范围内敌人造成伤害。'},
+      laser:{name:'激光塔',emoji:'🔆',cost:210,range:180,damage:44,rate:.42,color:'#ae63df',shot:'#f08cff',pierce:2,unlock:2,desc:'高能光束可穿透并伤害两个目标。'},
+      poison:{name:'毒液塔',emoji:'☣️',cost:145,range:145,damage:10,rate:.9,color:'#77a93c',shot:'#a8e34d',poison:6,unlock:3,desc:'毒液使敌人持续受到腐蚀伤害。'},
+      cannon:{name:'重炮塔',emoji:'💥',cost:260,range:190,damage:78,rate:2.15,color:'#596574',shot:'#313841',splash:88,unlock:5,desc:'重型榴弹造成大范围高额伤害。'},
+      tesla:{name:'特斯拉塔',emoji:'⚡',cost:230,range:175,damage:38,rate:.72,color:'#3fa8d8',shot:'#8ceeff',pierce:4,unlock:7,desc:'电弧可在四个敌人之间连锁跳跃。'},
+      drone:{name:'无人机塔',emoji:'🛸',cost:280,range:240,damage:52,rate:.8,color:'#d8a63f',shot:'#ffe77a',unlock:10,desc:'追踪无人机拥有超远射程和稳定火力。'},
+      railgun:{name:'磁轨炮',emoji:'🔫',cost:340,range:230,damage:125,rate:2.3,color:'#4262a7',shot:'#99bbff',pierce:5,unlock:13,desc:'磁轨弹穿透整列敌人，单发威力极高。'},
+      solar:{name:'日冕塔',emoji:'☀️',cost:300,range:155,damage:32,rate:.55,color:'#d96c32',shot:'#ffda62',splash:52,poison:9,unlock:16,desc:'高温日冕持续灼烧范围内的敌人。'},
+      quake:{name:'震荡塔',emoji:'🌋',cost:380,range:205,damage:148,rate:2.7,color:'#66433c',shot:'#e48b55',splash:105,slow:.55,unlock:19,desc:'地震冲击重创装甲并使大范围敌人减速。'}
+    };
+    const enemyTypes={
+      normal:{hp:75,speed:54,reward:14,damage:1,color:'#70a94e',accent:'#d4ed83',size:18,shape:'crawler'},
+      fast:{hp:55,speed:83,reward:15,damage:1,color:'#c97539',accent:'#ffd076',size:16,shape:'runner'},
+      tank:{hp:175,speed:34,reward:24,damage:2,color:'#54789d',accent:'#b8d6e6',size:22,shape:'armored'},
+      flyer:{hp:95,speed:70,reward:20,damage:1,color:'#9a63bd',accent:'#edc9ff',size:18,shape:'flyer'},
+      shield:{hp:285,speed:38,reward:32,damage:2,color:'#586d76',accent:'#78dded',size:23,shape:'shield'},
+      elite:{hp:560,speed:29,reward:85,damage:5,color:'#7d3b91',accent:'#f15b85',size:30,shape:'boss'}
+    };
+    const levels=[
+      {name:'晨露农场',scene:'🌻',theme:['#87d36b','#e4bf83'],waves:5,money:340,lives:20,unlock:1,difficulty:1,path:[[-30,105],[170,105],[225,210],[430,210],[505,355],[695,355],[760,230],[925,230],[995,300]],plans:[[8,0,0],[9,4,0],[8,6,2],[12,6,3],[10,8,5,0,0,1]]},
+      {name:'蘑菇密林',scene:'🍄',theme:['#64b56d','#b89169'],waves:6,money:350,lives:18,unlock:2,difficulty:2,path:[[-30,390],[160,390],[210,255],[360,255],[405,95],[610,95],[650,290],[820,290],[995,180]],plans:[[10,4,0],[8,7,2],[6,10,4],[10,8,5],[8,12,6,2],[10,10,7,0,1]]},
+      {name:'金色沙漠',scene:'🏜️',theme:['#d8b65c','#aa7541'],waves:7,money:370,lives:17,unlock:3,difficulty:3,path:[[-30,120],[180,120],[180,410],[375,410],[375,175],[590,175],[590,400],[790,400],[790,220],[995,220]],plans:[[10,6,2],[8,10,4],[12,8,5],[8,12,7,2],[12,10,8,3],[10,14,9,4],[12,12,10,0,1]]},
+      {name:'寒冰峡谷',scene:'🏔️',theme:['#78b8c7','#93a7b4'],waves:8,money:390,lives:15,unlock:4,difficulty:4,path:[[-30,430],[165,430],[220,320],[165,190],[315,90],[485,165],[440,340],[625,430],[755,305],[720,150],[995,105]],plans:[[10,8,4],[8,12,6,2],[10,10,7,4],[8,14,8,5],[12,12,10,4],[10,15,11,5],[12,15,12,6],[14,16,13,2,1]]},
+      {name:'机械工厂',scene:'🏭',theme:['#6e8d75','#6f675d'],waves:9,money:420,lives:14,unlock:5,difficulty:5,path:[[-30,90],[180,90],[260,230],[170,390],[390,450],[500,310],[430,140],[650,85],[770,220],[700,410],[995,410]],plans:[[12,8,5],[10,12,7,3],[12,10,9,4],[10,15,10,6],[14,12,12,6],[12,16,13,7],[15,15,15,8],[15,18,16,9],[16,18,18,5,2]]},
+      {name:'暗影火山',scene:'🌋',theme:['#665563','#75504b'],waves:10,money:450,lives:12,unlock:6,difficulty:6,path:[[-30,270],[145,270],[230,100],[390,100],[470,265],[390,440],[600,440],[675,265],[610,100],[810,100],[880,270],[995,270]],plans:[[12,10,7,3],[12,14,9,4],[14,12,11,6],[12,17,12,7],[16,15,14,8],[14,18,16,9],[18,17,18,10],[18,20,20,10],[20,20,22,12,1],[22,22,25,12,3]]}
+    ];
+    const extraNames=['珊瑚海岸','幽灵沼泽','水晶矿洞','云端天城','熔岩铁路','远古遗迹','雷暴高原','深海基地','星际港口','月影荒原','量子都市','虫群母巢','时空裂谷','终焉王座'];
+    const extraScenes=['🏝️','🌫️','💎','☁️','🚂','🏛️','⛈️','🌊','🚀','🌙','🌃','🪲','🌀','👑'];
+    const extraThemes=[['#62bdb4','#d6c78c'],['#527b68','#7d685a'],['#5688a5','#8b729e'],['#8abbd0','#ded7b2'],['#8e5745','#57443e'],['#9b8b60','#8c7458'],['#536b87','#647486'],['#386e86','#667e8e'],['#4f557c','#716c85'],['#514c6d','#74676b'],['#365b70','#55616a'],['#5e6541','#6e543f'],['#493e72','#624e6c'],['#4b3240','#633c42']];
+    const pathTemplates=[
+      [[-30,110],[170,110],[245,260],[170,420],[405,420],[490,260],[410,100],[670,100],[760,260],[680,430],[995,430]],
+      [[-30,430],[130,430],[210,310],[130,170],[300,80],[470,170],[390,330],[560,450],[700,330],[650,150],[820,80],[995,210]],
+      [[-30,270],[120,270],[210,90],[390,90],[480,270],[390,450],[600,450],[690,270],[600,90],[810,90],[890,270],[995,270]],
+      [[-30,90],[190,90],[250,220],[180,380],[400,450],[510,310],[450,130],[650,75],[770,210],[700,410],[995,410]]
+    ];
+    extraNames.forEach((name,n)=>{const idx=n+6,waves=Math.min(16,10+Math.floor(n/2));const plans=Array.from({length:waves},(_,w)=>{const q=idx+w;return[14+q,10+Math.floor(q*.8),7+Math.floor(q*.72),Math.max(0,q-4),Math.max(0,Math.floor((q-3)/2)),w===waves-1?1+Math.floor(idx/7):0];});levels.push({name,scene:extraScenes[n],theme:extraThemes[n],waves,money:470+idx*18,lives:Math.max(8,17-Math.floor(idx/2)),unlock:idx+1,difficulty:Math.min(10,idx+1),path:pathTemplates[n%pathTemplates.length],plans});});
+    const finalNames=['翡翠雨林','石像古道','风语丘陵','巨木王庭','黑铁山口','蒸汽堡垒','齿轮迷城','赤铜熔炉','机械心脏','钢铁王座','白霜边境','极光冰原','雪怪洞窟','冰封王城','永夜哨站','星辉海湾','虚空回廊','龙骨荒漠','诸神之门','世界之巅'];
+    const finalScenes=['🌴','🗿','🌬️','🌳','⛰️','🏭','⚙️','🔥','🦾','🏰','❄️','🌌','🧊','🏯','🌑','✨','🌀','🐉','⛩️','👑'];
+    finalNames.forEach((name,n)=>{const idx=n+20,waves=Math.min(18,13+Math.floor(n/4)),theme=extraThemes[(n+4)%extraThemes.length];const plans=Array.from({length:waves},(_,w)=>{const q=idx+w;return[20+q,15+Math.floor(q*.9),10+Math.floor(q*.8),Math.max(3,q-8),Math.max(1,Math.floor((q-6)/2)),w===waves-1?2+Math.floor(idx/10):0];});levels.push({name,scene:finalScenes[n],theme,waves,money:620+idx*16,lives:Math.max(7,14-Math.floor(n/5)),unlock:idx+1,difficulty:10,path:pathTemplates[n%pathTemplates.length],plans});});
+    let money,lives,wave,kills,diamonds,shopState,towers,enemies,projectiles,effects,selectedType,selectedTower,paused,waveActive,spawnQueue,spawnTimer,gameOver,lastTime,skillCooldown,soundOn,audioCtx,grassDots,hero,heroCommand,nextWaveTimer,heroTrainingLevel,baseAnimTime,baseInteract;
+
+    function drawHero(){ctx.save();ctx.translate(hero.x,hero.y);ctx.fillStyle='rgba(35,45,30,.28)';ctx.beginPath();ctx.ellipse(0,23,23,8,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#b94d32';ctx.beginPath();ctx.moveTo(-18,-5);ctx.lineTo(-12,-28);ctx.lineTo(-2,-17);ctx.lineTo(10,-30);ctx.lineTo(18,-4);ctx.quadraticCurveTo(16,20,0,22);ctx.quadraticCurveTo(-16,20,-18,-5);ctx.fill();ctx.strokeStyle='#5b3028';ctx.lineWidth=3;ctx.stroke();ctx.fillStyle='#f2c28b';ctx.beginPath();ctx.ellipse(0,0,13,15,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(-5,-3,3,0,Math.PI*2);ctx.arc(5,-3,3,0,Math.PI*2);ctx.fill();ctx.fillStyle='#2d2828';ctx.beginPath();ctx.arc(-5,-3,1.5,0,Math.PI*2);ctx.arc(5,-3,1.5,0,Math.PI*2);ctx.fill();ctx.rotate(hero.angle);ctx.strokeStyle='#f7c44f';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(10,4);ctx.lineTo(29,0);ctx.stroke();ctx.restore();ctx.fillStyle='#273827';roundedRect(hero.x-22,hero.y-35,44,6,3);ctx.fill();ctx.fillStyle='#62cf6b';roundedRect(hero.x-22,hero.y-35,44*hero.hp/hero.maxHp,6,3);ctx.fill();}
+    const towerSpriteIndex={pea:0,ice:1,rocket:2,laser:3,poison:4,cannon:5,tesla:6,drone:7,railgun:8,solar:9,quake:10};
+    function drawArtTowers(){towers.forEach(t=>{const s=towerStats(t);if(t===selectedTower){ctx.fillStyle='rgba(255,245,170,.16)';ctx.strokeStyle='#fff4a5';ctx.lineWidth=2;ctx.beginPath();ctx.arc(t.x,t.y,s.range,0,Math.PI*2);ctx.fill();ctx.stroke();}const i=towerSpriteIndex[t.type],sw=towerArt.naturalWidth/4,sh=towerArt.naturalHeight/3;if(towerArt.complete&&towerArt.naturalWidth)ctx.drawImage(towerArt,(i%4)*sw,Math.floor(i/4)*sh,sw,sh,t.x-45,t.y-52,90,78);else{ctx.fillStyle=s.color;ctx.beginPath();ctx.arc(t.x,t.y,25,0,Math.PI*2);ctx.fill();}ctx.fillStyle='#ffd84f';for(let n=0;n<t.level;n++){ctx.beginPath();ctx.arc(t.x-10+n*10,t.y+34,3,0,Math.PI*2);ctx.fill();}});}
+    function drawArtHero(){if(heroCommand){ctx.fillStyle='rgba(255,221,83,.16)';ctx.strokeStyle='#ffe46b';ctx.lineWidth=4;ctx.beginPath();ctx.arc(hero.x,hero.y,47+Math.sin(hero.animTime*5)*3,0,Math.PI*2);ctx.fill();ctx.stroke();}const bob=hero.moving?Math.sin(hero.animTime*13)*4:Math.sin(hero.animTime*3)*1.8,lean=hero.moving?Math.sin(hero.animTime*13)*.05:0,recoil=hero.attacking?-7:0;ctx.fillStyle='rgba(28,40,26,.3)';ctx.beginPath();ctx.ellipse(hero.x,hero.y+25,hero.moving?28:25,hero.moving?7:9,0,0,Math.PI*2);ctx.fill();ctx.save();ctx.translate(hero.x+recoil*hero.facing,hero.y+bob);ctx.scale(hero.facing,1);ctx.rotate(lean);if(heroArt.complete&&heroArt.naturalWidth)ctx.drawImage(heroArt,-39,-55,78,86);else{ctx.font='52px sans-serif';ctx.textAlign='center';ctx.fillText('🦊',0,15);}ctx.restore();ctx.fillStyle='#273827';roundedRect(hero.x-24,hero.y-60+bob,48,6,3);ctx.fill();ctx.fillStyle='#62cf6b';roundedRect(hero.x-24,hero.y-60+bob,48*hero.hp/hero.maxHp,6,3);ctx.fill();}
+    function drawArtBase(){const p=basePoint(),breath=1+Math.sin(baseAnimTime*2.8)*.025,jump=baseInteract>0?Math.sin((1.2-baseInteract)*Math.PI*3)*8:0,turn=baseInteract>0?Math.sin((1.2-baseInteract)*Math.PI*2)*.12:0;ctx.fillStyle='rgba(25,43,27,.3)';ctx.beginPath();ctx.ellipse(p.x,p.y+34,44-(jump*.8),13,0,0,Math.PI*2);ctx.fill();ctx.save();ctx.translate(p.x,p.y-jump);ctx.rotate(turn);ctx.scale(breath,1/breath);if(carrotArt.complete&&carrotArt.naturalWidth)ctx.drawImage(carrotArt,-48,-67,96,105);else{ctx.font='70px sans-serif';ctx.textAlign='center';ctx.fillText('🥕',0,25);}ctx.restore();ctx.fillStyle='#fff';roundedRect(p.x-38,p.y+48,76,10,5);ctx.fill();ctx.fillStyle=lives>levelData.lives*.35?'#55c968':'#f05b5b';roundedRect(p.x-38,p.y+48,76*Math.max(0,lives)/(levelData.lives+shopState.life),10,5);ctx.fill();}
+    function resetGame(showIntro=false){
+      levelData=levels[currentLevel];path=levelData.path.map(([x,y])=>({x,y}));MAX_WAVES=levelData.waves;baseAnimTime=0;baseInteract=0;
+      shopState=loadShop();diamonds=Number(localStorage.getItem('luoboDiamonds')||0);heroTrainingLevel=Math.max(1,Math.min(15,Number(localStorage.getItem('luoboHeroLevel')||1)));money=levelData.money+shopState.gold*20;lives=levelData.lives+shopState.life;wave=0;kills=0;towers=[];enemies=[];projectiles=[];effects=[];selectedType=null;selectedTower=null;paused=false;waveActive=false;spawnQueue=[];spawnTimer=0;gameOver=false;skillCooldown=0;lastTime=performance.now();nextWaveTimer=8;heroCommand=false;hero={x:W-145,y:H-95,targetX:W-145,targetY:H-95,level:heroTrainingLevel,hp:110+heroTrainingLevel*10,maxHp:110+heroTrainingLevel*10,damage:10+heroTrainingLevel*2,range:92+heroTrainingLevel,rate:1.05-heroTrainingLevel*.015,cooldown:0,skillCooldown:0,angle:0,moving:false,attacking:false,animTime:0,facing:1};
+      grassDots=Array.from({length:95},(_,i)=>({x:(i*137)%W,y:(i*83+47)%H,r:1+(i%3)}));
+      document.querySelectorAll('.tower-btn').forEach(b=>b.classList.remove('active'));
+      $('resultOverlay').classList.add('hidden'); if(showIntro)$('startOverlay').classList.remove('hidden');
+      updateTowerLocks();updateSelection();updateUI();showToast(`${levelData.name}防线已部署！`);
+    }
+    function campaignProgress(){return Math.max(1,Math.min(40,Number(localStorage.getItem('luoboCampaign')||1)));}
+    function renderLevels(){const unlocked=campaignProgress(),names=['青翠大陆','沙海大陆','冰霜大陆','永夜大陆'],icons=['🌿','🏜️','❄️','🌌'],spots=[[7,67],[17,43],[29,66],[39,34],[50,56],[60,76],[69,47],[78,25],[87,50],[91,76]];$('levelGrid').innerHTML=names.map((name,c)=>{const routes=spots.slice(0,-1).map((p,k)=>{const n=spots[k+1],dx=(n[0]-p[0])*8.4,dy=(n[1]-p[1])*4.1,len=Math.hypot(dx,dy),ang=Math.atan2(dy,dx)*180/Math.PI;return`<i class="route-segment" style="left:${p[0]}%;top:${p[1]}%;width:${len}px;transform:rotate(${ang}deg)"></i>`}).join('');const nodes=levels.slice(c*10,c*10+10).map((l,k)=>{const i=c*10+k,p=spots[k];return`<button class="level-card map-node" style="left:calc(${p[0]}% - 36px);top:calc(${p[1]}% - 36px)" data-level="${i}" ${i>=unlocked?'disabled':''}><span class="scene">${i>=unlocked?'🔒':l.scene}</span>${i+1}<small>${l.name} · ${l.waves} 波</small></button>`}).join('');return`<section class="continent"><h3>${icons[c]} ${name} <small>第 ${c*10+1}—${c*10+10} 关</small></h3><span class="map-landmark" style="left:12%;top:18%">🏕️</span><span class="map-landmark" style="right:8%;top:12%">🏰</span><span class="map-landmark" style="left:47%;bottom:8%">⛰️</span><div class="continent-levels">${routes}${nodes}</div></section>`}).join('');document.querySelectorAll('.level-card:not(:disabled)').forEach(b=>b.onclick=()=>{currentLevel=Number(b.dataset.level);$('startOverlay').classList.add('hidden');resetGame(false);beep(620,.18,'triangle');});}
+    function loadShop(){try{return{gold:0,life:0,power:0,rapid:0,...JSON.parse(localStorage.getItem('luoboShop')||'{}')}}catch(e){return{gold:0,life:0,power:0,rapid:0}}}
+    const shopItems=[
+      {key:'gold',icon:'📦',name:'远征补给箱',desc:'每场战斗初始金币永久增加 20，最多 10 级。',cost:18,max:10},
+      {key:'life',icon:'🛡️',name:'萝卜装甲',desc:'每场战斗基地生命永久增加 1，最多 10 级。',cost:22,max:10},
+      {key:'power',icon:'🔋',name:'高能核心',desc:'全部炮塔伤害永久提高 5%，最多 8 级。',cost:35,max:8},
+      {key:'rapid',icon:'⚙️',name:'精密传动',desc:'全部炮塔攻击间隔永久缩短 3%，最多 8 级。',cost:32,max:8}
+    ];
+    function renderShop(){shopState=loadShop();diamonds=Number(localStorage.getItem('luoboDiamonds')||0);$('shopDiamonds').textContent=diamonds;$('shopGrid').innerHTML=shopItems.map(item=>{const lv=shopState[item.key]||0,price=item.cost+lv*6;return`<div class="shop-item"><span class="item-icon">${item.icon}</span><div><h3>${item.name} · Lv.${lv}</h3><p>${item.desc}</p><button class="btn green shop-buy" data-item="${item.key}" ${lv>=item.max||diamonds<price?'disabled':''}>${lv>=item.max?'已满级':`购买 · ${price}💎`}</button></div></div>`}).join('');document.querySelectorAll('.shop-buy').forEach(btn=>btn.onclick=()=>buyShopItem(btn.dataset.item));}
+    function buyShopItem(key){const item=shopItems.find(x=>x.key===key),lv=shopState[key]||0,price=item.cost+lv*6;if(lv>=item.max||diamonds<price)return;diamonds-=price;shopState[key]=lv+1;localStorage.setItem('luoboDiamonds',diamonds);localStorage.setItem('luoboShop',JSON.stringify(shopState));renderShop();updateUI();beep(760,.12,'triangle');showToast(`${item.name}升级成功！`);}
+    function renderHeroManager(){heroTrainingLevel=Math.max(1,Math.min(15,Number(localStorage.getItem('luoboHeroLevel')||1)));diamonds=Number(localStorage.getItem('luoboDiamonds')||0);const cost=20+heroTrainingLevel*8;$('manageHeroLevel').textContent=`${heroTrainingLevel} / 15`;$('manageHeroHp').textContent=110+heroTrainingLevel*10;$('manageHeroDamage').textContent=10+heroTrainingLevel*2;$('manageHeroRate').textContent=`${(1.05-heroTrainingLevel*.015).toFixed(2)} 秒`;$('heroDiamonds').textContent=diamonds;$('upgradeHeroBtn').disabled=heroTrainingLevel>=15||diamonds<cost;$('upgradeHeroBtn').textContent=heroTrainingLevel>=15?'英雄已满级':`训练到 Lv.${heroTrainingLevel+1} · ${cost}💎`;}
+    function upgradeHero(){const cost=20+heroTrainingLevel*8;if(heroTrainingLevel>=15||diamonds<cost)return;diamonds-=cost;heroTrainingLevel++;localStorage.setItem('luoboDiamonds',diamonds);localStorage.setItem('luoboHeroLevel',heroTrainingLevel);if(hero){const ratio=hero.hp/hero.maxHp;hero.level=heroTrainingLevel;hero.maxHp=110+heroTrainingLevel*10;hero.hp=Math.round(hero.maxHp*ratio);hero.damage=10+heroTrainingLevel*2;hero.range=92+heroTrainingLevel;hero.rate=1.05-heroTrainingLevel*.015;}renderHeroManager();updateUI();beep(820,.18,'triangle');showToast('阿栗训练完成！');}
+    function updateTowerLocks(){document.querySelectorAll('.tower-btn').forEach(btn=>{const t=towerTypes[btn.dataset.tower],locked=(t.unlock||1)>levelData.unlock;btn.classList.toggle('locked',locked);btn.disabled=locked;btn.title=locked?`第 ${t.unlock} 关解锁`:'';});}
+    function updateUI(){
+      ui.money.textContent=money;ui.lives.textContent=Math.max(0,lives);ui.wave.textContent=`${wave} / ${MAX_WAVES}`;ui.kills.textContent=kills;$('diamonds').textContent=diamonds;
+      ui.pauseBtn.textContent=paused?'▶ 继续':'⏸ 暂停';
+      if(gameOver){ui.waveBtn.disabled=true;}
+      else if(wave>=MAX_WAVES){ui.waveBtn.disabled=true;ui.waveBtn.textContent='全部波次已派出';ui.waveNote.textContent=`战场剩余敌人：${enemies.length+spawnQueue.length}`;}
+      else {const reward=wave>0?Math.min(40,Math.max(4,Math.ceil(nextWaveTimer)*2)):0;ui.waveBtn.disabled=false;ui.waveBtn.textContent=wave===0?'立即开始第 1 波':`提前召唤第 ${wave+1} 波　+${reward}🪙`;ui.waveNote.textContent=`下一波将在 ${Math.max(0,Math.ceil(nextWaveTimer))} 秒后自动来袭 · 战场敌人 ${enemies.length+spawnQueue.length}`;}
+      $('heroLevel').textContent=hero.level;$('heroDamage').textContent=hero.damage;$('heroHpBar').style.width=`${Math.max(0,hero.hp/hero.maxHp*100)}%`;$('heroState').textContent=heroCommand?'英雄已选中：点击战场位置移动':hero.skillCooldown>0?`烈焰旋风冷却 ${Math.ceil(hero.skillCooldown)} 秒`:'点击战场英雄即可选中';$('heroSkillBtn').disabled=hero.skillCooldown>0||gameOver;
+      ui.skillBtn.disabled=skillCooldown>0||gameOver||enemies.length===0;
+      ui.skillText.textContent=skillCooldown>0?`阳光萝卜雨 · ${Math.ceil(skillCooldown)} 秒`:'阳光萝卜雨 · 就绪';
+      ui.skillFill.style.width=`${Math.min(100,skillCooldown/18*100)}%`;
+    }
+    function showToast(text){ui.toast.textContent=text;ui.toast.classList.add('show');clearTimeout(showToast.t);showToast.t=setTimeout(()=>ui.toast.classList.remove('show'),1700);}
+    function beep(freq=440,duration=.06,type='sine',volume=.035){if(!soundOn)return;try{audioCtx??=new(window.AudioContext||window.webkitAudioContext)();const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=type;o.frequency.value=freq;g.gain.value=volume;o.connect(g);g.connect(audioCtx.destination);o.start();g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+duration);o.stop(audioCtx.currentTime+duration);}catch(e){}}
+    function pointSegmentDistance(px,py,a,b){const dx=b.x-a.x,dy=b.y-a.y,l=dx*dx+dy*dy;let t=l?((px-a.x)*dx+(py-a.y)*dy)/l:0;t=Math.max(0,Math.min(1,t));return Math.hypot(px-(a.x+t*dx),py-(a.y+t*dy));}
+    function onPath(x,y,pad=0){for(let i=0;i<path.length-1;i++)if(pointSegmentDistance(x,y,path[i],path[i+1])<PATH_WIDTH/2+pad)return true;return false;}
+    function basePoint(){return path[path.length-2]||{x:905,y:300};}
+    function validPlacement(x,y){const base=basePoint();if(x<35||x>W-35||y<35||y>H-35)return false;if(onPath(x,y,24))return false;if(Math.hypot(x-base.x,y-base.y)<65)return false;return !towers.some(t=>Math.hypot(x-t.x,y-t.y)<62);}
+    function canvasPoint(e){const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height};}
+    canvas.addEventListener('pointerdown',e=>{if(gameOver)return;const p=canvasPoint(e),base=basePoint();if(Math.hypot(p.x-base.x,p.y-base.y)>62)return;baseInteract=1.2;const lines=['别担心，我很坚强！','嘿嘿，有点痒！','守住这条路，我们能赢！','阿栗，敌人又来啦！'];showToast(lines[Math.floor(Math.random()*lines.length)]);beep(760,.12,'triangle');e.stopImmediatePropagation();},true);
+    canvas.addEventListener('pointerdown',e=>{const p=canvasPoint(e),onHero=Math.hypot(p.x-hero.x,p.y-hero.y)<48;if(!heroCommand&&!onHero)return;if(onHero){heroCommand=!heroCommand;showToast(heroCommand?'已选中阿栗，再点击目标位置移动':'已取消选择英雄');beep(heroCommand?680:420,.08,'triangle');}else{hero.targetX=Math.max(30,Math.min(W-30,p.x));hero.targetY=Math.max(30,Math.min(H-30,p.y));heroCommand=false;showToast('阿栗正在赶往指定位置');beep(580,.08,'triangle');}updateUI();e.stopImmediatePropagation();},true);
+    canvas.addEventListener('pointerdown',e=>{if(gameOver)return;const p=canvasPoint(e);const hit=towers.find(t=>Math.hypot(p.x-t.x,p.y-t.y)<29);if(hit){selectedTower=hit;selectedType=null;document.querySelectorAll('.tower-btn').forEach(b=>b.classList.remove('active'));updateSelection();ui.hint.textContent='已选中炮塔，可升级或出售';beep(520);return;}if(selectedType){const type=towerTypes[selectedType];if(money<type.cost)return showToast('金币不够啦！');if(!validPlacement(p.x,p.y))return showToast('这里不能建造炮塔');money-=type.cost;towers.push({id:Date.now()+Math.random(),type:selectedType,x:p.x,y:p.y,level:1,cooldown:0,angle:0});effects.push({type:'build',x:p.x,y:p.y,t:0});beep(620,.1,'triangle');updateUI();showToast(`${type.name}建造完成`);return;}selectedTower=null;updateSelection();});
+    document.querySelectorAll('.tower-btn').forEach(btn=>btn.addEventListener('click',()=>{if(btn.disabled)return;selectedType=btn.dataset.tower;selectedTower=null;document.querySelectorAll('.tower-btn').forEach(b=>b.classList.toggle('active',b===btn));ui.hint.textContent=`已选择${towerTypes[selectedType].name}，点击草地建造`;updateSelection();beep(500);}));
+    function towerStats(t){const base=towerTypes[t.type],m=(1+(t.level-1)*.48)*(1+shopState.power*.05),rapid=Math.max(.55,1-shopState.rapid*.03);return{...base,damage:Math.round(base.damage*m),range:base.range+(t.level-1)*12,rate:base.rate*(1-(t.level-1)*.12)*rapid};}
+    function updateSelection(){if(!selectedTower){ui.empty.hidden=false;ui.info.hidden=true;return;}const s=towerStats(selectedTower),upgrade=selectedTower.level<3?Math.round(towerTypes[selectedTower.type].cost*(.7+selectedTower.level*.35)):null;ui.empty.hidden=true;ui.info.hidden=false;ui.info.innerHTML=`<div class="selected-title"><span>${s.emoji} ${s.name}</span><span>等级 ${selectedTower.level}</span></div><div class="selected-info">伤害 ${s.damage} · 射程 ${s.range}<br>${s.desc}</div><div class="row"><button class="btn green" id="upgradeBtn" ${upgrade===null?'disabled':''}>${upgrade===null?'满级':`升级 ${upgrade}🪙`}</button><button class="btn red" id="sellBtn">出售 ${Math.round(towerTypes[selectedTower.type].cost*(.45+.22*(selectedTower.level-1)))}🪙</button></div>`;
+      $('upgradeBtn').onclick=()=>{if(!selectedTower||upgrade===null)return;if(money<upgrade)return showToast('升级金币不足');money-=upgrade;selectedTower.level++;effects.push({type:'build',x:selectedTower.x,y:selectedTower.y,t:0});beep(760,.12,'triangle');updateSelection();updateUI();showToast('炮塔升级成功！');};
+      $('sellBtn').onclick=()=>{if(!selectedTower)return;const back=Math.round(towerTypes[selectedTower.type].cost*(.45+.22*(selectedTower.level-1)));money+=back;towers=towers.filter(t=>t!==selectedTower);selectedTower=null;updateSelection();updateUI();showToast(`回收 ${back} 金币`);beep(300);};
+    }
+    const originalUpdateSelection=updateSelection;
+    updateSelection=function(){originalUpdateSelection();updateTowerPopup();};
+    function updateTowerPopup(){const popup=$('towerPopup');if(!selectedTower){popup.classList.add('hidden');return;}const type=towerTypes[selectedTower.type],upgrade=selectedTower.level<3?Math.round(type.cost*(.7+selectedTower.level*.35)):null,sell=Math.round(type.cost*(.45+.22*(selectedTower.level-1)));popup.classList.remove('hidden');popup.style.left=`${10+selectedTower.x/W*canvas.clientWidth}px`;popup.style.top=`${10+selectedTower.y/H*canvas.clientHeight}px`;$('popupUpgrade').textContent=upgrade===null?'已满级':`⬆ 升级 ${upgrade}`;$('popupUpgrade').disabled=upgrade===null;$('popupSell').textContent=`✖ 销毁 +${sell}`;$('popupUpgrade').onclick=e=>{e.stopPropagation();if(!selectedTower||upgrade===null)return;if(money<upgrade)return showToast('升级金币不足');money-=upgrade;selectedTower.level++;effects.push({type:'build',x:selectedTower.x,y:selectedTower.y,t:0});beep(760,.12,'triangle');updateSelection();updateUI();showToast('炮塔升级成功！');};$('popupSell').onclick=e=>{e.stopPropagation();if(!selectedTower)return;money+=sell;towers=towers.filter(t=>t!==selectedTower);selectedTower=null;updateSelection();updateUI();showToast(`炮塔已销毁，回收 ${sell} 金币`);beep(300);};}
+    function startWave(manual=false){if(wave>=MAX_WAVES||gameOver)return;let reward=0;if(manual&&wave>0&&nextWaveTimer>0){reward=Math.min(40,Math.max(4,Math.ceil(nextWaveTimer)*2));money+=reward;}wave++;const names=['normal','fast','tank','flyer','shield','elite'];let incoming=[];(levelData.plans[wave-1]||[]).forEach((count,idx)=>{for(let i=0;i<count;i++)incoming.push(names[idx]);});if(incoming.includes('elite'))incoming=incoming.filter(x=>x!=='elite').concat(incoming.filter(x=>x==='elite'));spawnQueue.push(...incoming);waveActive=true;if(spawnTimer<=0)spawnTimer=.25;nextWaveTimer=30;showToast(`第 ${wave} 波来袭！${reward?` 提前奖励 ${reward} 金币`:''}`);beep(330,.15,'square');updateUI();}
+    function updateHero(dt){hero.animTime+=dt;hero.cooldown=Math.max(0,hero.cooldown-dt);hero.skillCooldown=Math.max(0,hero.skillCooldown-dt);hero.attacking=false;const md=Math.hypot(hero.targetX-hero.x,hero.targetY-hero.y);hero.moving=md>4;if(hero.moving){hero.facing=hero.targetX>=hero.x?1:-1;const step=Math.min(md,105*dt);hero.x+=(hero.targetX-hero.x)/md*step;hero.y+=(hero.targetY-hero.y)/md*step;}const targets=enemies.filter(e=>!e.dead&&Math.hypot(e.x-hero.x,e.y-hero.y)<=hero.range).sort((a,b)=>enemyScore(b)-enemyScore(a));if(targets.length){const target=targets[0];hero.angle=Math.atan2(target.y-hero.y,target.x-hero.x);hero.facing=target.x>=hero.x?1:-1;if(hero.cooldown<=0){hero.cooldown=hero.rate;hero.attacking=true;projectiles.push({x:hero.x,y:hero.y,target,damage:hero.damage,speed:600,color:'#ffd46a',type:'hero',splash:0,slow:0,poison:0,pierce:0,dead:false});}}}
+    function useHeroSkill(){if(hero.skillCooldown>0||gameOver)return;let hit=0;enemies.forEach(e=>{if(!e.dead&&Math.hypot(e.x-hero.x,e.y-hero.y)<135){hitEnemy(e,Math.round(hero.damage*2.2));hit++;}});effects.push({type:'heroSkill',x:hero.x,y:hero.y,t:0});hero.skillCooldown=20;showToast(hit?`烈焰旋风命中 ${hit} 个敌人！`:'附近没有敌人');beep(260,.25,'sawtooth',.04);updateUI();}
+    function spawnEnemy(type){const b=enemyTypes[type],scale=1+(wave-1)*.085+currentLevel*.18;enemies.push({type,x:path[0].x,y:path[0].y,pathIndex:1,progress:0,hp:Math.round(b.hp*scale),maxHp:Math.round(b.hp*scale),speed:b.speed*(1+currentLevel*.025),reward:b.reward+currentLevel*2,damage:b.damage,slowTimer:0,poisonTimer:0,poisonDps:0,flash:0,dead:false});}
+    function moveEnemy(e,dt){if(e.poisonTimer>0){e.poisonTimer=Math.max(0,e.poisonTimer-dt);e.hp-=e.poisonDps*dt;if(e.hp<=0)hitEnemy(e,0);}let speed=e.speed*(e.slowTimer>0?.55:1);e.slowTimer=Math.max(0,e.slowTimer-dt);e.flash=Math.max(0,e.flash-dt);while(speed*dt>0&&!e.dead){const target=path[e.pathIndex];if(!target){const base=basePoint();e.dead=true;lives-=e.damage;effects.push({type:'base',x:base.x,y:base.y,t:0});beep(130,.16,'sawtooth');if(lives<=0)finish(false);break;}const d=Math.hypot(target.x-e.x,target.y-e.y),step=speed*dt;if(step>=d){e.x=target.x;e.y=target.y;dt-=d/speed;e.pathIndex++;e.progress++;}else{e.x+=(target.x-e.x)/d*step;e.y+=(target.y-e.y)/d*step;dt=0;}}
+    }
+    function enemyScore(e){return e.pathIndex*1000-Math.hypot(path[e.pathIndex]?.x-e.x||0,path[e.pathIndex]?.y-e.y||0);}
+    function fireTower(t,dt){t.cooldown-=dt;const s=towerStats(t);const candidates=enemies.filter(e=>!e.dead&&Math.hypot(e.x-t.x,e.y-t.y)<=s.range);if(!candidates.length)return;const target=candidates.sort((a,b)=>enemyScore(b)-enemyScore(a))[0];t.angle=Math.atan2(target.y-t.y,target.x-t.x);if(t.cooldown>0)return;t.cooldown=s.rate;projectiles.push({x:t.x,y:t.y,target,damage:s.damage,speed:['rocket','cannon'].includes(t.type)?310:520,color:s.shot,type:t.type,splash:s.splash||0,slow:s.slow||0,poison:s.poison||0,pierce:s.pierce||0,dead:false});beep(t.type==='ice'?700:['rocket','cannon'].includes(t.type)?240:540,.025,['rocket','cannon'].includes(t.type)?'square':'sine',.012);}
+    function hitEnemy(e,damage,slow=0,poison=0){if(e.dead)return;e.hp-=damage;e.flash=.1;if(slow)e.slowTimer=1.6;if(poison){e.poisonTimer=3;e.poisonDps=poison;}effects.push({type:'hit',x:e.x,y:e.y,t:0,color:slow?'#aeeeff':poison?'#b8ef67':'#fff1a1'});if(e.hp<=0){e.dead=true;money+=e.reward;kills++;effects.push({type:'pop',x:e.x,y:e.y,t:0});beep(820,.045,'sine',.018);}}
+    function moveProjectile(p,dt){if(p.target.dead){p.dead=true;return;}const d=Math.hypot(p.target.x-p.x,p.target.y-p.y),step=p.speed*dt;if(step>=d){if(p.splash){enemies.forEach(e=>{if(!e.dead&&Math.hypot(e.x-p.target.x,e.y-p.target.y)<=p.splash)hitEnemy(e,p.damage*(e===p.target?1:.65),0,p.poison);});effects.push({type:'boom',x:p.target.x,y:p.target.y,t:0});}else{hitEnemy(p.target,p.damage,p.slow,p.poison);if(p.pierce){enemies.filter(e=>!e.dead&&e!==p.target&&Math.hypot(e.x-p.target.x,e.y-p.target.y)<70).slice(0,p.pierce-1).forEach(e=>hitEnemy(e,p.damage*.7));effects.push({type:'laser',x:p.target.x,y:p.target.y,t:0});}}p.dead=true;}else{p.x+=(p.target.x-p.x)/d*step;p.y+=(p.target.y-p.y)/d*step;}}
+    function update(dt){if(paused||gameOver)return;baseAnimTime+=dt;baseInteract=Math.max(0,baseInteract-dt);if(skillCooldown>0)skillCooldown=Math.max(0,skillCooldown-dt);if(wave<MAX_WAVES){nextWaveTimer=Math.max(0,nextWaveTimer-dt);if(nextWaveTimer<=0)startWave(false);}if(waveActive&&spawnQueue.length){spawnTimer-=dt;if(spawnTimer<=0){spawnEnemy(spawnQueue.shift());spawnTimer=.62;}}
+      enemies.forEach(e=>moveEnemy(e,dt));towers.forEach(t=>fireTower(t,dt));updateHero(dt);projectiles.forEach(p=>moveProjectile(p,dt));effects.forEach(e=>e.t+=dt);
+      enemies=enemies.filter(e=>!e.dead);projectiles=projectiles.filter(p=>!p.dead);effects=effects.filter(e=>e.t<(e.type==='boom'?.45:.7));
+      if(waveActive&&!spawnQueue.length&&!enemies.length){waveActive=false;if(wave>=MAX_WAVES)finish(true);else{const bonus=40+currentLevel*10;money+=bonus;showToast(`波次完成，奖励 ${bonus} 金币！`);beep(660,.16,'triangle');}}
+      updateUI();
+    }
+    function finish(win){if(gameOver)return;gameOver=true;paused=false;let reward=0;if(win){const next=Math.min(40,Math.max(campaignProgress(),currentLevel+2));localStorage.setItem('luoboCampaign',next);reward=8+(currentLevel+1)*2;diamonds+=reward;localStorage.setItem('luoboDiamonds',diamonds);}setTimeout(()=>{$('resultEmoji').textContent=win?'🏆':'🥀';$('resultTitle').textContent=win?`${levelData.name}通关！`:'萝卜被吃掉了';$('resultText').textContent=win?(currentLevel<levels.length-1?`获得 ${reward} 枚钻石！新关卡已开启，下一站：${levels[currentLevel+1].name}。`:`获得 ${reward} 枚钻石！四片大陆、四十道防线全部守卫成功，你已成为萝卜远征大师！`):'调整炮塔位置和升级顺序，再来挑战一次吧！';$('resultKills').textContent=kills;$('resultLives').textContent=Math.max(0,lives);$('againBtn').textContent=win&&currentLevel<levels.length-1?'进入下一关':'再守一次';$('resultOverlay').classList.remove('hidden');updateUI();beep(win?880:150,.5,win?'triangle':'sawtooth',.045);},500);}
+    function useSkill(){if(skillCooldown>0||!enemies.length||gameOver)return;enemies.forEach(e=>hitEnemy(e,65));for(let i=0;i<18;i++)effects.push({type:'carrot',x:30+Math.random()*(W-60),y:20+Math.random()*(H-40),t:-Math.random()*.3});skillCooldown=18;showToast('阳光萝卜雨！全体伤害 65');beep(920,.22,'triangle',.04);updateUI();}
+    function roundedRect(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r);}
+    function drawMap(){const grad=ctx.createLinearGradient(0,0,W,H);grad.addColorStop(0,levelData.theme[0]);grad.addColorStop(1,levelData.theme[0]+'bb');ctx.fillStyle=grad;ctx.fillRect(0,0,W,H);grassDots.forEach(g=>{ctx.fillStyle=g.r===1?'rgba(20,65,35,.18)':'rgba(255,255,210,.2)';ctx.beginPath();ctx.arc(g.x,g.y,g.r,0,Math.PI*2);ctx.fill();});
+      ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='rgba(60,42,31,.38)';ctx.lineWidth=PATH_WIDTH+12;ctx.beginPath();path.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();ctx.strokeStyle=levelData.theme[1];ctx.lineWidth=PATH_WIDTH;ctx.stroke();ctx.setLineDash([10,17]);ctx.strokeStyle='rgba(255,245,196,.45)';ctx.lineWidth=3;ctx.stroke();ctx.setLineDash([]);
+      const decor=[['🌲','🌵','🧊','⚙️','🌋','🪨'][currentLevel%6],['🌼','🪨','☀️','❄️','🔩','🔥'][currentLevel%6]];[[80,300],[310,70],[390,470],[620,70],[825,465]].forEach(([x,y],i)=>{ctx.font=`${25+i%2*5}px sans-serif`;ctx.fillText(decor[i%2],x,y);});drawArtBase();}
+    function drawBase(){const p=basePoint();ctx.save();ctx.translate(p.x,p.y);ctx.fillStyle='rgba(20,40,25,.28)';ctx.beginPath();ctx.ellipse(0,28,52,20,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#d66b2f';ctx.beginPath();ctx.moveTo(-22,-10);ctx.quadraticCurveTo(0,48,24,-10);ctx.quadraticCurveTo(0,-28,-22,-10);ctx.fill();ctx.fillStyle='#3f984f';for(let i=-1;i<=1;i++){ctx.save();ctx.rotate(i*.45);ctx.beginPath();ctx.ellipse(0,-30,9,25,0,0,Math.PI*2);ctx.fill();ctx.restore();}ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(-8,-8,5,0,Math.PI*2);ctx.arc(9,-8,5,0,Math.PI*2);ctx.fill();ctx.fillStyle='#263b2b';ctx.beginPath();ctx.arc(-7,-8,2,0,Math.PI*2);ctx.arc(8,-8,2,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';roundedRect(-35,42,70,11,6);ctx.fill();ctx.fillStyle=lives>levelData.lives*.35?'#55c968':'#f05b5b';roundedRect(-35,42,70*Math.max(0,lives)/levelData.lives,11,6);ctx.fill();ctx.restore();}
+    function drawTowers(){towers.forEach(t=>{const s=towerStats(t);if(t===selectedTower){ctx.fillStyle='rgba(255,255,255,.15)';ctx.strokeStyle='rgba(255,255,255,.8)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(t.x,t.y,s.range,0,Math.PI*2);ctx.fill();ctx.stroke();}ctx.save();ctx.translate(t.x,t.y);ctx.fillStyle='rgba(25,45,30,.3)';ctx.beginPath();ctx.ellipse(0,23,31,11,0,0,Math.PI*2);ctx.fill();const metal=ctx.createLinearGradient(-25,-20,25,25);metal.addColorStop(0,'#e8edf0');metal.addColorStop(.45,s.color);metal.addColorStop(1,'#35434a');ctx.fillStyle=metal;ctx.beginPath();ctx.moveTo(-24,19);ctx.lineTo(-19,-9);ctx.quadraticCurveTo(0,-26,19,-9);ctx.lineTo(24,19);ctx.closePath();ctx.fill();ctx.strokeStyle='#24333a';ctx.lineWidth=3;ctx.stroke();ctx.rotate(t.angle);ctx.fillStyle=t.type==='laser'?'#d96cff':t.type==='poison'?'#92d74d':'#26373d';const barrel=t.type==='cannon'?38:30;roundedRect(0,-7,barrel,14,5);ctx.fill();ctx.fillStyle='#c8d5d9';roundedRect(5,-3,barrel-9,6,3);ctx.fill();if(t.type==='rocket'){ctx.fillStyle='#d4503e';ctx.beginPath();ctx.moveTo(29,0);ctx.lineTo(15,-9);ctx.lineTo(15,9);ctx.closePath();ctx.fill();}ctx.restore();ctx.fillStyle='#ffd84f';for(let i=0;i<t.level;i++){ctx.beginPath();ctx.arc(t.x-10+i*10,t.y+34,3,0,Math.PI*2);ctx.fill();}});}
+    function drawEnemies(){enemies.forEach(e=>{const b=enemyTypes[e.type],s=b.size;ctx.save();ctx.translate(e.x,e.y);if(e.slowTimer>0){ctx.fillStyle='rgba(161,228,255,.42)';ctx.beginPath();ctx.arc(0,0,s+8,0,Math.PI*2);ctx.fill();}if(e.poisonTimer>0){ctx.strokeStyle='#b5ec62';ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,s+5,0,Math.PI*2);ctx.stroke();}if(e.flash>0)ctx.globalAlpha=.48;ctx.fillStyle='rgba(24,30,25,.28)';ctx.beginPath();ctx.ellipse(0,s*.75,s*1.15,s*.38,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=b.color;ctx.beginPath();if(b.shape==='runner'){ctx.moveTo(-s,8);ctx.lineTo(-s*.4,-s);ctx.lineTo(s*.8,-s*.5);ctx.lineTo(s,9);ctx.closePath();}else if(b.shape==='flyer'){ctx.moveTo(-s*1.5,0);ctx.quadraticCurveTo(-s,-s,s*.1,-s*.3);ctx.quadraticCurveTo(s,-s,s*1.5,0);ctx.quadraticCurveTo(s,s*.8,0,s*.4);ctx.quadraticCurveTo(-s,s*.8,-s*1.5,0);}else{ctx.ellipse(0,0,s,s*(b.shape==='boss'?1.05:.78),0,0,Math.PI*2);}ctx.fill();ctx.strokeStyle='#2d3540';ctx.lineWidth=b.shape==='armored'||b.shape==='shield'?5:3;ctx.stroke();if(['armored','shield','boss'].includes(b.shape)){ctx.fillStyle=b.accent;roundedRect(-s*.65,-s*.38,s*1.3,s*.48,4);ctx.fill();}ctx.fillStyle='#f4f4df';ctx.beginPath();ctx.arc(-s*.34,-2,4,0,Math.PI*2);ctx.arc(s*.34,-2,4,0,Math.PI*2);ctx.fill();ctx.fillStyle='#26232b';ctx.beginPath();ctx.arc(-s*.34,-1,2,0,Math.PI*2);ctx.arc(s*.34,-1,2,0,Math.PI*2);ctx.fill();for(let i=-1;i<=1;i+=2){ctx.strokeStyle='#313b36';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(i*s*.55,s*.5);ctx.lineTo(i*s*1.1,s*.9);ctx.stroke();}ctx.globalAlpha=1;ctx.fillStyle='rgba(34,42,35,.85)';roundedRect(-s,-s-13,s*2,6,4);ctx.fill();ctx.fillStyle=e.hp/e.maxHp>.35?'#65d36f':'#ef5b5b';roundedRect(-s,-s-13,s*2*Math.max(0,e.hp/e.maxHp),6,4);ctx.fill();ctx.restore();});}
+    function drawProjectiles(){projectiles.forEach(p=>{ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.type==='rocket'?7:5,0,Math.PI*2);ctx.fill();ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=2;ctx.stroke();});}
+    function drawEffects(){effects.forEach(e=>{const a=Math.max(0,1-e.t/.7);ctx.save();ctx.globalAlpha=a;if(e.type==='build'){ctx.strokeStyle='#fff7a3';ctx.lineWidth=5;ctx.beginPath();ctx.arc(e.x,e.y,15+e.t*55,0,Math.PI*2);ctx.stroke();}else if(e.type==='hit'){ctx.fillStyle=e.color;ctx.beginPath();ctx.arc(e.x,e.y,4+e.t*18,0,Math.PI*2);ctx.fill();}else if(e.type==='pop'){ctx.font='25px sans-serif';ctx.textAlign='center';ctx.fillText('✨',e.x,e.y-e.t*35);}else if(e.type==='boom'){ctx.fillStyle=`rgba(255,129,45,${a*.65})`;ctx.beginPath();ctx.arc(e.x,e.y,12+e.t*100,0,Math.PI*2);ctx.fill();}else if(e.type==='laser'){ctx.strokeStyle='#ef8cff';ctx.lineWidth=4;ctx.beginPath();ctx.arc(e.x,e.y,8+e.t*55,0,Math.PI*2);ctx.stroke();}else if(e.type==='base'){ctx.fillStyle=`rgba(239,69,69,${a*.35})`;ctx.fillRect(0,0,W,H);}else if(e.type==='carrot'){ctx.font='30px sans-serif';ctx.fillText('🥕',e.x,e.y+e.t*90);}ctx.restore();});}
+    function drawPreview(){if(!selectedType||gameOver)return;const s=towerTypes[selectedType];ctx.save();ctx.fillStyle='rgba(255,255,255,.08)';ctx.strokeStyle='rgba(255,255,255,.35)';ctx.setLineDash([6,6]);ctx.lineWidth=2;ctx.beginPath();ctx.arc(W/2,H/2,s.range,0,Math.PI*2);ctx.stroke();ctx.restore();}
+    function draw(){ctx.clearRect(0,0,W,H);drawMap();drawArtTowers();drawArtHero();drawEnemies();drawProjectiles();drawEffects();if(paused&&!gameOver){ctx.fillStyle='rgba(33,65,38,.42)';ctx.fillRect(0,0,W,H);ctx.fillStyle='#fff';ctx.font='bold 45px sans-serif';ctx.textAlign='center';ctx.fillText('游戏已暂停',W/2,H/2);}}
+    function loop(now){const dt=Math.min(.04,(now-lastTime)/1000||0);lastTime=now;update(dt);draw();requestAnimationFrame(loop);}
+    ui.waveBtn.onclick=()=>startWave(true);ui.pauseBtn.onclick=()=>{if(gameOver)return;paused=!paused;updateUI();showToast(paused?'游戏暂停':'继续守卫！');};$('restartBtn').onclick=()=>resetGame(false);ui.skillBtn.onclick=useSkill;
+    $('heroSkillBtn').onclick=useHeroSkill;
+    $('levelsBtn').onclick=()=>{if(waveActive&&!gameOver&&!confirm('当前战斗尚未结束，确定返回关卡地图吗？'))return;renderLevels();$('startOverlay').classList.remove('hidden');};
+    $('againBtn').onclick=()=>{const won=$('resultTitle').textContent.includes('通关');if(won&&currentLevel<levels.length-1)currentLevel++;resetGame(false);};
+    const openShop=()=>{renderShop();$('shopOverlay').classList.remove('hidden');};
+    $('shopBtn').onclick=openShop;$('campaignShopBtn').onclick=openShop;
+    $('closeShopBtn').onclick=()=>$('shopOverlay').classList.add('hidden');
+    const openHeroManager=()=>{renderHeroManager();$('heroUpgradeOverlay').classList.remove('hidden');};
+    $('heroManageBtn').onclick=openHeroManager;$('campaignHeroBtn').onclick=openHeroManager;$('upgradeHeroBtn').onclick=upgradeHero;$('closeHeroUpgradeBtn').onclick=()=>$('heroUpgradeOverlay').classList.add('hidden');
+    $('soundBtn').onclick=()=>{soundOn=!soundOn;$('soundBtn').textContent=soundOn?'🔊':'🔇';if(soundOn)beep(650);};
+    soundOn=true;renderLevels();resetGame(false);requestAnimationFrame(loop);
+  })();
+  </script>
+</body>
+</html>
