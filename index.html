@@ -4,6 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>萝卜守卫队 - 萌系塔防游戏</title>
+  <link rel="preload" as="image" href="./assets/tower-sheet-mobile.png?v=4">
+  <link rel="preload" as="image" href="./assets/hero-sheet-mobile.png?v=4">
+  <link rel="preload" as="image" href="./assets/enemy-sheet-mobile.png?v=4">
+  <link rel="preload" as="image" href="./assets/carrot-guardian-mobile.png?v=4">
   <style>
     :root { --green:#3fae63; --dark:#24472d; --cream:#fff9e8; --orange:#ff8a34; --yellow:#ffd45b; --red:#ef5b5b; --blue:#63b9df; }
     * { box-sizing:border-box; }
@@ -34,6 +38,9 @@
     .toast { position:absolute; top:28px; left:50%; transform:translate(-50%,-10px); padding:10px 18px; border-radius:999px; background:#303d2f; color:#fff; font-weight:800; opacity:0; pointer-events:none; transition:.25s; z-index:4; white-space:nowrap; }
     .toast.show { opacity:1; transform:translate(-50%,0); }
     .hint { position:absolute; left:24px; bottom:22px; padding:7px 12px; border-radius:12px; color:#fff; background:rgba(36,71,45,.78); font-size:13px; pointer-events:none; }
+    .model-status { position:absolute; right:20px; top:20px; z-index:5; padding:7px 11px; border-radius:999px; color:#fff; background:rgba(39,62,43,.86); box-shadow:0 4px 12px rgba(26,52,31,.2); font-size:12px; font-weight:800; pointer-events:none; transition:opacity .35s, transform .35s; }
+    .model-status.ready { opacity:0; transform:translateY(-6px); }
+    .model-status.error { background:#b44738; opacity:1; }
     .panel { display:flex; flex-direction:column; gap:12px; }
     .card { background:rgba(255,249,232,.96); border:3px solid rgba(51,112,62,.16); border-radius:22px; padding:15px; box-shadow:0 10px 25px rgba(38,87,45,.17); }
     .card h2 { margin:0 0 12px; font-size:18px; }
@@ -152,6 +159,7 @@
     <main class="game-layout">
       <section class="board-wrap">
         <canvas id="gameCanvas" width="960" height="540" aria-label="萝卜守卫队游戏战场"></canvas>
+        <div class="model-status" id="modelStatus">正在加载角色模型 0/4</div>
         <div class="tower-popup hidden" id="towerPopup"><button class="popup-upgrade" id="popupUpgrade">升级</button><button class="popup-sell" id="popupSell">销毁</button></div>
         <div class="toast" id="toast"></div>
         <div class="hint" id="boardHint">选择炮塔，然后点击草地建造</div>
@@ -226,7 +234,10 @@
     'use strict';
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
-    const heroArt=new Image(),heroSheetArt=new Image(),enemyArt=new Image(),towerArt=new Image(),carrotArt=new Image();heroArt.src='./assets/hero-ali.png?v=3';heroSheetArt.src='./assets/hero-sheet-v2.png?v=1';enemyArt.src='./assets/enemy-sheet-v2.png?v=1';towerArt.src='./assets/tower-sheet.png?v=3';carrotArt.src='./assets/carrot-guardian.png?v=1';
+    const modelLoadState={loaded:0,failed:0,total:4};
+    function updateModelStatus(){const el=document.getElementById('modelStatus');if(!el)return;if(modelLoadState.failed){el.textContent=`有 ${modelLoadState.failed} 个模型加载失败，已启用备用造型`;el.className='model-status error';return;}el.textContent=`正在加载角色模型 ${modelLoadState.loaded}/${modelLoadState.total}`;if(modelLoadState.loaded===modelLoadState.total){el.textContent='角色模型加载完成';el.className='model-status ready';}}
+    function loadModelArt(src,label){const img=new Image();img.decoding='async';img.fetchPriority='high';img.addEventListener('load',()=>{modelLoadState.loaded++;updateModelStatus();},{once:true});img.addEventListener('error',()=>{modelLoadState.failed++;updateModelStatus();console.warn(`${label}模型加载失败：${src}`);},{once:true});img.src=src;return img;}
+    const heroSheetArt=loadModelArt('./assets/hero-sheet-mobile.png?v=4','英雄'),enemyArt=loadModelArt('./assets/enemy-sheet-mobile.png?v=4','怪物'),towerArt=loadModelArt('./assets/tower-sheet-mobile.png?v=4','炮塔'),carrotArt=loadModelArt('./assets/carrot-guardian-mobile.png?v=4','萝卜');
     const $ = id => document.getElementById(id);
     const ui = { money:$('money'), lives:$('lives'), wave:$('wave'), kills:$('kills'), waveBtn:$('waveBtn'), waveNote:$('waveNote'), pauseBtn:$('pauseBtn'), skillBtn:$('skillBtn'), skillFill:$('skillFill'), skillText:$('skillText'), toast:$('toast'), hint:$('boardHint'), empty:$('selectionEmpty'), info:$('selectionInfo') };
     const W=960,H=540, PATH_WIDTH=70;
